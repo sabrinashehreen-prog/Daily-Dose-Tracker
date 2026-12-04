@@ -18,6 +18,11 @@ server, no account.
 - Export and import a backup file
 - Installs to a phone home screen and opens offline
 
+## Screnshots
+<img width="1293" height="806" alt="Screenshot 2026-12-04 at 4 28 13 PM" src="https://github.com/user-attachments/assets/a678d8b8-8466-4b4f-87d1-000dbdab024b" />
+<img width="1160" height="878" alt="Screenshot 2026-12-04 at 4 29 06 PM" src="https://github.com/user-attachments/assets/c883e4d5-f5ee-4f14-af5f-f1103a517ddb" />
+
+
 ## Your data
 
 Everything stays in your own browser's `localStorage`. Nothing is uploaded,
