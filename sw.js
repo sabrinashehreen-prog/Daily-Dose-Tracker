@@ -10,7 +10,7 @@
 //
 // Bumping VERSION on a release makes the change land one visit sooner, and
 // throws away the old cache. Forgetting to bump it is no longer fatal.
-const VERSION = "v2";
+const VERSION = "v3";
 const CACHE_NAME = `daily-dose-${VERSION}`;
 
 const APP_SHELL = [

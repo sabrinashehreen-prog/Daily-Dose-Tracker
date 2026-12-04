@@ -81,15 +81,17 @@ out of sync with the record:
 
 | Number on screen | How it is computed |
 |---|---|
-| Current streak | Consecutive days with a check-off, counting back from today |
+| Current streak | Consecutive checked days ending today - or yesterday, if today is not checked off yet |
 | Best streak | Longest run of consecutive checked days ever recorded |
 | Misses this week | Unchecked days among the 7 days before today |
 | Today's progress | Items checked off today / items tracked x 100 |
 
-Two deliberate choices in that table: today is excluded from misses, because the
-day is not over yet and an unchecked item is not yet a miss; and days before an
-item was added are excluded, so adding an item today does not open with a
-backdated week of failures.
+Two deliberate choices in that table. First, today does not count against you
+until it is over: an unchecked item is not yet a miss, and an unchecked today
+does not break a streak, it just does not extend it yet - otherwise a perfect
+ten-day run would read as zero every morning. Second, days before an item was
+added are excluded, so adding an item today does not open with a backdated week
+of failures.
 
 **Cost:** $0 to run and $0 to use - no server, no API calls, no account, free
 GitHub Pages hosting. The user's cost is one tap per dose.

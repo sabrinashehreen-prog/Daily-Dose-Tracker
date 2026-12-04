@@ -56,18 +56,21 @@ function daysBetween(aKey, bKey) {
 
 /* ---------- badges: all calculated from checkedDates, never stored ---------- */
 
-// How many days in a row, counting back from today, this item was checked off.
+// How many days in a row, ending today, this item was checked off.
+//
+// An unchecked today does not break the streak, it just doesn't extend it yet.
+// missesThisWeek() already treats today as "not over yet, so not a miss", and
+// counting it against the streak would contradict that: a perfect ten-day run
+// would read as 0 days every morning until the first check-off of the day.
 function currentStreak(item) {
     let streak = 0;
     const d = new Date();
 
-    while (true) {
-        const key = keyFromDate(d);
+    if (!item.checkedDates.includes(keyFromDate(d))) {
+        d.setDate(d.getDate() - 1);
+    }
 
-        if (!item.checkedDates.includes(key)) {
-            break;
-        }
-
+    while (item.checkedDates.includes(keyFromDate(d))) {
         streak++;
         d.setDate(d.getDate() - 1);
     }
@@ -417,13 +420,116 @@ function exportBackup() {
     const link = document.createElement("a");
     link.href = url;
     link.download = `daily-dose-backup-${todayString()}.json`;
+    // Firefox only acts on a click if the link is actually in the page.
+    document.body.appendChild(link);
     link.click();
+    document.body.removeChild(link);
 
-    // Hand the memory back, or the blob lives until the tab closes.
-    URL.revokeObjectURL(url);
+    // Hand the memory back, or the blob lives until the tab closes - but not
+    // in this same tick: Safari starts the download asynchronously and gets
+    // an empty file if the blob URL is already dead by the time it reads it.
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
 document.getElementById("export-btn").addEventListener("click", exportBackup);
+
+// Is this string one of our "YYYY-MM-DD" date keys?
+function isDateKey(value) {
+    return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+// Rebuild one entry from a backup file, keeping only fields we understand and
+// giving every one of them a sane fallback. A backup is just a file on disk:
+// it can be hand-edited, truncated, or from an older version of the app, so
+// nothing in it is trusted as-is.
+function tidyItem(raw, usedIds) {
+    // The id doubles as the item's creation date in missesThisWeek(), so the
+    // original is kept where possible - a fresh id would restate old history
+    // as if the item had only just been added. Collisions are nudged forward,
+    // because remove and the calendars both look items up by id.
+    let id = Number(raw.id);
+
+    if (!Number.isFinite(id)) {
+        id = Date.now();
+    }
+    while (usedIds.has(id)) {
+        id++;
+    }
+    usedIds.add(id);
+
+    const times = TIMES.map((time) => time.key);
+
+    return {
+        id: id,
+        name: String(raw.name).trim(),
+        type: raw.type === "exercise" ? "exercise" : "medicine",
+        dose: typeof raw.dose === "string" ? raw.dose.trim() : "",
+        timeOfDay: times.includes(raw.timeOfDay) ? raw.timeOfDay : "morning",
+        // Duplicates would inflate a streak, so the dates go through a Set.
+        checkedDates: Array.isArray(raw.checkedDates)
+            ? [...new Set(raw.checkedDates.filter(isDateKey))].sort()
+            : []
+    };
+}
+
+// Read a backup file and put it back. Every failure path leaves the current
+// history untouched and says so - losing today's data to a bad file would be
+// the exact thing this feature exists to prevent.
+function importBackup(file) {
+    const reader = new FileReader();
+
+    reader.addEventListener("load", () => {
+        let incoming;
+
+        try {
+            incoming = JSON.parse(reader.result);
+        } catch (err) {
+            alert("That file isn't readable as JSON, so nothing was changed.");
+            return;
+        }
+
+        if (!Array.isArray(incoming)) {
+            alert("That doesn't look like a Daily Dose backup, so nothing was changed.");
+            return;
+        }
+
+        const usedIds = new Set();
+        const clean = incoming
+            .filter((raw) => raw && typeof raw === "object"
+                && typeof raw.name === "string" && raw.name.trim() !== "")
+            .map((raw) => tidyItem(raw, usedIds));
+
+        if (clean.length === 0) {
+            alert("There are no usable entries in that file, so nothing was changed.");
+            return;
+        }
+
+        const count = `${clean.length} ${clean.length === 1 ? "entry" : "entries"}`;
+
+        if (!confirm(`Replace everything on this device with ${count} from the backup?`)) {
+            return;
+        }
+
+        // items is a const that every render() reads, so the array is emptied
+        // and refilled in place. Reassigning it would leave the screen bound
+        // to the old array.
+        items.length = 0;
+        clean.forEach((item) => items.push(item));
+
+        // That screen state points at ids that may no longer exist.
+        openCalendars.clear();
+        calendarMonth.clear();
+
+        saveItems(items);
+        render();
+    });
+
+    reader.addEventListener("error", () => {
+        alert("That file could not be read, so nothing was changed.");
+    });
+
+    reader.readAsText(file);
+}
 
 // A real <input type="file"> cannot be styled, so it stays hidden and our
 // own button clicks it instead.
