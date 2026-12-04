@@ -18,7 +18,7 @@ server, no account.
 - Export and import a backup file
 - Installs to a phone home screen and opens offline
 
-## Screnshots
+## Screenshots
 <img width="1293" height="806" alt="Screenshot 2026-12-04 at 4 28 13 PM" src="https://github.com/user-attachments/assets/a678d8b8-8466-4b4f-87d1-000dbdab024b" />
 <img width="1160" height="878" alt="Screenshot 2026-12-04 at 4 29 06 PM" src="https://github.com/user-attachments/assets/c883e4d5-f5ee-4f14-af5f-f1103a517ddb" />
 
@@ -58,3 +58,70 @@ thrown away and people get the new version on their next visit.
 | `app.js` | State, rendering, streak and calendar maths |
 | `sw.js` | Offline caching |
 | `manifest.json` | Name, icons and colors for home-screen install |
+
+## Evaluation
+
+**Metric:** Medication adherence, in the units adherence is normally reported
+in - doses taken as a percentage of doses scheduled, and missed doses per week.
+Each tracked item is one scheduled dose per day, so for any item over a window,
+adherence = checked-off days / eligible days x 100, and a miss is an eligible
+day with no check-off.
+
+**How I measured it:** This is functional validation, not a clinical study. No
+patients were studied and no health outcome is claimed. I tested the app
+against a hand count: added a test item, checked it off, and verified that the
+current streak (1 day), misses this week (0), today's progress counter, and the
+month calendar (today marked) all matched the hand count - then reloaded the
+page and reopened the app offline and confirmed the same numbers came back. In
+other words, the history stored in `localStorage` is the history the app
+reports.
+
+The counts are derived from `checkedDates`, never stored, so they cannot drift
+out of sync with the record:
+
+| Number on screen | How it is computed |
+|---|---|
+| Current streak | Consecutive days with a check-off, counting back from today |
+| Best streak | Longest run of consecutive checked days ever recorded |
+| Misses this week | Unchecked days among the 7 days before today |
+| Today's progress | Items checked off today / items tracked x 100 |
+
+Two deliberate choices in that table: today is excluded from misses, because the
+day is not over yet and an unchecked item is not yet a miss; and days before an
+item was added are excluded, so adding an item today does not open with a
+backdated week of failures.
+
+**Cost:** $0 to run and $0 to use - no server, no API calls, no account, free
+GitHub Pages hosting. The user's cost is one tap per dose.
+
+**Limits:** Adherence here is self-reported - a check-off records that the user
+tapped, not that a dose was verified as taken. The evaluation sample is my own
+testing, so it validates that the tracking is correct, not that the app improves
+anyone's health. The app also assumes one dose per day per item, so a
+twice-daily medication has to be added as two items.
+
+## Who benefits, and who could be harmed
+
+**Who benefits:** People on a daily medication or rehab exercise routine who
+want a simple, private tracker - especially people with poor connectivity, since
+the app works fully offline; people who do not want a health routine tied to an
+account or a cloud service; and anyone for whom a visible streak and calendar
+make consistency easier. Caregivers helping someone follow a routine can use the
+calendar view the same way.
+
+**Who could be harmed, and how I reduced the risk:**
+
+- **Data loss.** All history lives in the browser's `localStorage`, so clearing
+  browser storage or losing the device loses it. That is why the app has Export
+  and Import backup and why the README says to export regularly - that file is
+  the only copy you own.
+- **False reassurance.** A streak could make someone feel a routine is handled
+  when it is not, and the app has no reminders yet. Daily Dose is a
+  habit-support tool, not a medical device and not medical advice. It does not
+  replace a clinician's or pharmacist's guidance.
+- **Privacy on a shared device.** There is no account and no lock, so anyone
+  holding the device can open the app and see the routine. Keeping data local
+  and offline removes cloud-breach risk, but the device itself is the boundary.
+- **Accessibility.** The app currently ships a dark theme only, which can be
+  harder for some low-vision users. A light theme and an accessibility pass are
+  the next steps.
